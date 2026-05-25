@@ -4,17 +4,15 @@
 TagManager:
   serializedVersion: 2
   tags:
-  - Enemy
-  - Hazard
   - Spike
-  - Ladder
+  - Enemy
   - MovableBox
-
+  - Hazard
   layers:
   - Default
   - TransparentFX
   - Ignore Raycast
-  - 
+  - surface
   - Water
   - UI
   - Player
@@ -27,9 +25,6 @@ TagManager:
   - 
   - 
   - surface
-  - 
-  - 
-  - 
   - 
   - 
   - 

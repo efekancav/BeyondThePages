@@ -115,13 +115,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 42ca1f09d736f654e9f7753b81e93616, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 150
-  moveSpeed: 2.5
-  attackDamage: 8
-  jumpForce: 8.7
-  detectionRange: 7
+  maxHealth: 100
+  moveSpeed: 2
+  attackDamage: 25
+  jumpForce: 6
+  detectionRange: 6
   attackRange: 1.2
-  attackCooldown: 2
+  attackCooldown: 1
   closeCombatPadding: 0.15
   meleeVerticalTolerance: 1.85
   meleeHorizontalExtra: 0.35
@@ -152,7 +152,7 @@ MonoBehaviour:
     m_Bits: 64
   groundLayer:
     serializedVersion: 2
-    m_Bits: 264
+    m_Bits: 8
   checkRadius: 0.2
   nextWaypointDistance: 1
   pathUpdateRate: 0.5
@@ -239,8 +239,8 @@ CapsuleCollider2D:
   m_IsTrigger: 0
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: -0.2, y: -0.43}
-  m_Size: {x: 0.9, y: 1.46}
+  m_Offset: {x: -0.33420134, y: -0.39582705}
+  m_Size: {x: 1.1684027, y: 1.602037}
   m_Direction: 0
 --- !u!114 &9040524676992193048
 MonoBehaviour:

@@ -27,27 +27,67 @@ public class CollectibleManager : MonoBehaviour
         instance = this;
     }
 
-    private void OnEnable()
-    {
-        SceneManager.sceneLoaded += OnSceneLoaded;
-    }
-
-    private void OnDisable()
-    {
-        SceneManager.sceneLoaded -= OnSceneLoaded;
-    }
-
     private void Start()
     {
+        ApplySceneSettings();
         InitializeCollectibleCount();
         UpdateUI();
+
+        Debug.Log("CollectibleManager READY: " + SceneManager.GetActiveScene().name + " -> " + currentAmount + "/" + requiredAmount);
     }
 
-    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    private void ApplySceneSettings()
     {
-        instance = this;
-        InitializeCollectibleCount();
-        UpdateUI();
+        string sceneName = SceneManager.GetActiveScene().name;
+
+        if (sceneName == "10_dung")
+        {
+            collectibleType = CollectibleType.Key;
+            collectMode = CollectMode.LevelBased;
+            requiredAmount = 1;
+        }
+        else if (sceneName == "11_dung")
+        {
+            collectibleType = CollectibleType.Key;
+            collectMode = CollectMode.LevelBased;
+            requiredAmount = 2;
+        }
+        else if (sceneName == "12_dung")
+        {
+            collectibleType = CollectibleType.Key;
+            collectMode = CollectMode.LevelBased;
+            requiredAmount = 9;
+        }
+        else if (sceneName == "13_dung")
+        {
+            collectibleType = CollectibleType.Key;
+            collectMode = CollectMode.LevelBased;
+            requiredAmount = 16;
+        }
+        else if (
+            sceneName == "1Room" ||
+            sceneName == "2.3Room" ||
+            sceneName == "4Room" ||
+            sceneName == "5.6.7Room" ||
+            sceneName == "8Room" ||
+            sceneName == "9Room"
+        )
+        {
+            collectibleType = CollectibleType.Diamond;
+            collectMode = CollectMode.ChapterBased;
+            requiredAmount = 4;
+        }
+        else if (
+            sceneName == "Grass1Room" ||
+            sceneName == "Grass2.3.4.5Room" ||
+            sceneName == "Grass6.7Room" ||
+            sceneName == "Grass8Room"
+        )
+        {
+            collectibleType = CollectibleType.Flower;
+            collectMode = CollectMode.ChapterBased;
+            requiredAmount = 7;
+        }
     }
 
     private void InitializeCollectibleCount()
@@ -55,7 +95,6 @@ public class CollectibleManager : MonoBehaviour
         if (collectMode == CollectMode.LevelBased)
         {
             currentAmount = 0;
-            UpdateUI();
             return;
         }
 
@@ -69,14 +108,15 @@ public class CollectibleManager : MonoBehaviour
             {
                 currentAmount = savedFlowerCount;
             }
-
-            UpdateUI();
         }
     }
 
     public void AddCollectible(int amount)
     {
         currentAmount += amount;
+
+        if (currentAmount > requiredAmount)
+            currentAmount = requiredAmount;
 
         if (collectMode == CollectMode.ChapterBased)
         {
@@ -91,6 +131,8 @@ public class CollectibleManager : MonoBehaviour
         }
 
         UpdateUI();
+
+        Debug.Log("Collectible added: " + currentAmount + "/" + requiredAmount);
     }
 
     public bool HasEnoughCollectibles()

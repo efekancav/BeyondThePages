@@ -8,45 +8,69 @@ public class Dung_LadderButton : MonoBehaviour
     public Dung_ExtendingLadder targetLadder;
 
     private int objectsOnButton = 0;
+    private SpriteRenderer spriteRenderer;
+
+    void Awake()
+    {
+        spriteRenderer = GetComponent<SpriteRenderer>();
+    }
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (other.CompareTag("Player") || other.CompareTag("MovableBox"))
-        {
-            objectsOnButton++;
+        if (!IsPressingObject(other))
+            return;
 
-            SFXManager.Instance.PlaySFX(
-                SFXManager.Instance.buttonPress
-            );
+        objectsOnButton++;
 
-            GetComponent<SpriteRenderer>().sprite = pressedSprite;
+        if (SFXManager.Instance != null && SFXManager.Instance.buttonPress != null)
+            SFXManager.Instance.PlaySFX(SFXManager.Instance.buttonPress);
 
-            if (targetLadder != null)
-            {
-                targetLadder.RollOut();
-            }
-        }
+        if (spriteRenderer != null && pressedSprite != null)
+            spriteRenderer.sprite = pressedSprite;
+
+        if (targetLadder != null)
+            targetLadder.RollOut();
+        else
+            Debug.LogWarning("Dung_LadderButton: Target Ladder bağlı değil!");
     }
 
     private void OnTriggerExit2D(Collider2D other)
     {
-        if (other.CompareTag("Player") || other.CompareTag("MovableBox"))
+        if (!IsPressingObject(other))
+            return;
+
+        objectsOnButton--;
+
+        if (objectsOnButton <= 0)
         {
-            objectsOnButton--;
+            objectsOnButton = 0;
 
-            SFXManager.Instance.PlaySFX(
-                SFXManager.Instance.buttonRelease
-            );
+            if (SFXManager.Instance != null && SFXManager.Instance.buttonRelease != null)
+                SFXManager.Instance.PlaySFX(SFXManager.Instance.buttonRelease);
 
-            if (objectsOnButton <= 0)
-            {
-                GetComponent<SpriteRenderer>().sprite = unpressedSprite;
+            if (spriteRenderer != null && unpressedSprite != null)
+                spriteRenderer.sprite = unpressedSprite;
 
-                if (targetLadder != null)
-                {
-                    targetLadder.RollBack(); // 🔥 ВОТ ГЛАВНАЯ СТРОКА
-                }
-            }
+            if (targetLadder != null)
+                targetLadder.RollBack();
         }
+    }
+
+    private bool IsPressingObject(Collider2D other)
+    {
+        if (other.CompareTag("Player") || other.CompareTag("MovableBox"))
+            return true;
+
+        Transform parent = other.transform.parent;
+
+        while (parent != null)
+        {
+            if (parent.CompareTag("Player") || parent.CompareTag("MovableBox"))
+                return true;
+
+            parent = parent.parent;
+        }
+
+        return false;
     }
 }

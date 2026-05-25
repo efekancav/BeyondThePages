@@ -14,38 +14,15 @@ public class DamageZone : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        // --- NEW: Safety check to ensure the object doing the damaging is actually a Hazard ---
-        if (!gameObject.CompareTag("Hazard"))
-            return;
+        Debug.Log("DamageZone trigger enter: " + other.name);
 
-        if (!other.CompareTag("Player"))
-            return;
-
-        PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
-
-        if (playerHealth == null)
-            return;
-
-        if (instantKill)
-        {
-            playerHealth.TakeDamage(9999);
-        }
-        else if (!damageOverTime)
-        {
-            playerHealth.TakeDamage(damage);
-        }
+        TryDamage(other);
+        damageTimer = damageInterval;
     }
 
     private void OnTriggerStay2D(Collider2D other)
     {
-        // --- NEW: Safety check ---
-        if (!gameObject.CompareTag("Hazard"))
-            return;
-
         if (!damageOverTime)
-            return;
-
-        if (!other.CompareTag("Player"))
             return;
 
         damageTimer -= Time.deltaTime;
@@ -53,28 +30,40 @@ public class DamageZone : MonoBehaviour
         if (damageTimer > 0f)
             return;
 
+        TryDamage(other);
+        damageTimer = damageInterval;
+    }
+
+    private void OnCollisionEnter2D(Collision2D collision)
+    {
+        Debug.Log("DamageZone collision enter: " + collision.gameObject.name);
+
+        TryDamage(collision.collider);
+    }
+
+    private void TryDamage(Collider2D other)
+    {
         PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
 
         if (playerHealth == null)
+            playerHealth = other.GetComponentInChildren<PlayerHealth>();
+
+        if (playerHealth == null)
+        {
+            Debug.Log("PlayerHealth bulunamadı: " + other.name);
             return;
+        }
+
+        Debug.Log("Player damage yedi: " + damage);
 
         if (instantKill)
-            playerHealth.TakeDamage(9999);
+            playerHealth.TakeHazardDamage(9999);
         else
-            playerHealth.TakeDamage(damage);
-
-        damageTimer = damageInterval;
+            playerHealth.TakeHazardDamage(damage);
     }
 
     private void OnTriggerExit2D(Collider2D other)
     {
-        // --- NEW: Safety check ---
-        if (!gameObject.CompareTag("Hazard"))
-            return;
-
-        if (!other.CompareTag("Player"))
-            return;
-
         damageTimer = 0f;
     }
 }

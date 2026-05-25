@@ -29,6 +29,12 @@ public class PlayerHealth : MonoBehaviour
     [Header("Invincibility")]
     public float invincibleDuration = 1f;
 
+    [Header("Health Regen")]
+    public bool enableHealthRegen = true;
+    public float regenDelay = 5f;
+    public int regenAmount = 5;
+    public float regenInterval = 1f;
+
     [Header("References")]
     public Rigidbody2D rb;
     public Animator animator;
@@ -39,6 +45,9 @@ public class PlayerHealth : MonoBehaviour
     private Color originalPlayerColor;
     private Transform currentRespawnPoint;
 
+    private float lastDamageTime;
+    private Coroutine regenCoroutine;
+
     void Awake()
     {
         GetReferences();
@@ -47,6 +56,7 @@ public class PlayerHealth : MonoBehaviour
     void Start()
     {
         currentRespawnPoint = defaultRespawnPoint;
+        lastDamageTime = Time.time;
         StartCoroutine(InitializeHealthRoutine());
     }
 
@@ -90,11 +100,14 @@ public class PlayerHealth : MonoBehaviour
 
     public void ResetHealthAndLives()
     {
+        StopRegen();
+
         currentHealth = maxHealth;
         currentLives = maxLives;
 
         isDead = false;
         isInvincible = false;
+        lastDamageTime = Time.time;
 
         if (playerController != null)
             playerController.enabled = true;
@@ -112,11 +125,31 @@ public class PlayerHealth : MonoBehaviour
     {
         if (isDead || isInvincible)
             return;
-        
-        SFXManager.Instance.PlaySFX(
-            SFXManager.Instance.damage
-        );
 
+        lastDamageTime = Time.time;
+        StopRegen();
+
+        ApplyDamage(damage);
+
+        if (currentHealth > 0)
+            StartCoroutine(InvincibilityRoutine());
+    }
+
+    public void TakeHazardDamage(int damage)
+    {
+        if (isDead)
+            return;
+
+        isInvincible = false;
+
+        lastDamageTime = Time.time;
+        StopRegen();
+
+        ApplyDamage(damage);
+    }
+
+    void ApplyDamage(int damage)
+    {
         currentHealth -= damage;
         currentHealth = Mathf.Clamp(currentHealth, 0, maxHealth);
 
@@ -128,21 +161,13 @@ public class PlayerHealth : MonoBehaviour
         if (currentHealth <= 0)
         {
             Die();
-        }
-        else
-        {
-            if (HasAnimatorParameter("Hit"))
-                animator.SetTrigger("Hit");
-
-            StartCoroutine(InvincibilityRoutine());
+            return;
         }
 
-        // Find the Ascent Manager in the scene and abort the flight
-        AscentManager flightManager = FindObjectOfType<AscentManager>();
-        if (flightManager != null)
-        {
-            flightManager.AbortFlight();
-        }
+        if (HasAnimatorParameter("Hit"))
+            animator.SetTrigger("Hit");
+
+        StartRegen();
     }
 
     public void Heal(int amount)
@@ -154,12 +179,66 @@ public class PlayerHealth : MonoBehaviour
         currentHealth = Mathf.Clamp(currentHealth, 0, maxHealth);
 
         UpdateUI();
+
+        if (currentHealth >= maxHealth)
+            StopRegen();
+    }
+
+    void StartRegen()
+    {
+        if (!enableHealthRegen)
+            return;
+
+        if (isDead)
+            return;
+
+        if (currentHealth <= 0 || currentHealth >= maxHealth)
+            return;
+
+        if (regenCoroutine != null)
+            StopCoroutine(regenCoroutine);
+
+        regenCoroutine = StartCoroutine(RegenRoutine());
+    }
+
+    void StopRegen()
+    {
+        if (regenCoroutine != null)
+        {
+            StopCoroutine(regenCoroutine);
+            regenCoroutine = null;
+        }
+    }
+
+    IEnumerator RegenRoutine()
+    {
+        while (!isDead && currentHealth > 0 && currentHealth < maxHealth)
+        {
+            float timeSinceLastDamage = Time.time - lastDamageTime;
+
+            if (timeSinceLastDamage < regenDelay)
+            {
+                yield return null;
+                continue;
+            }
+
+            currentHealth += regenAmount;
+            currentHealth = Mathf.Clamp(currentHealth, 0, maxHealth);
+
+            UpdateUI();
+
+            yield return new WaitForSeconds(regenInterval);
+        }
+
+        regenCoroutine = null;
     }
 
     void Die()
     {
         if (isDead)
             return;
+
+        StopRegen();
 
         isDead = true;
         isInvincible = true;
@@ -189,13 +268,9 @@ public class PlayerHealth : MonoBehaviour
                 FindUIReferences();
 
             if (deathMenu != null)
-            {
                 Invoke(nameof(ShowDeathScreen), respawnDelay);
-            }
             else
-            {
                 Invoke(nameof(RestartLevel), respawnDelay);
-            }
 
             return;
         }
@@ -206,6 +281,8 @@ public class PlayerHealth : MonoBehaviour
 
     void Respawn()
     {
+        StopRegen();
+
         if (currentRespawnPoint != null)
         {
             transform.position = currentRespawnPoint.position;
@@ -218,6 +295,7 @@ public class PlayerHealth : MonoBehaviour
         currentHealth = maxHealth;
         isDead = false;
         isInvincible = false;
+        lastDamageTime = Time.time;
 
         if (animator != null)
         {

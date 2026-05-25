@@ -4,6 +4,10 @@ public class SFXManager : MonoBehaviour
 {
     public static SFXManager Instance;
 
+    [Header("Volume")]
+    [Range(0f, 1f)]
+    public float sfxVolume = 0.3f;
+
     [Header("Player")]
     public AudioClip jump;
     public AudioClip damage;
@@ -29,17 +33,19 @@ public class SFXManager : MonoBehaviour
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            audioSource = GetComponent<AudioSource>();
         }
         else
         {
             Destroy(gameObject);
         }
-
-        audioSource = GetComponent<AudioSource>();
     }
 
     public void PlaySFX(AudioClip clip)
     {
-        audioSource.PlayOneShot(clip);
+        if (clip != null && audioSource != null)
+        {
+            audioSource.PlayOneShot(clip, sfxVolume);
+        }
     }
 }

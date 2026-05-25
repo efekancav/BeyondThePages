@@ -258,7 +258,7 @@ MonoBehaviour:
     m_Bits: 64
   groundLayer:
     serializedVersion: 2
-    m_Bits: 264
+    m_Bits: 256
   checkRadius: 0.2
   nextWaypointDistance: 1
   pathUpdateRate: 0.5

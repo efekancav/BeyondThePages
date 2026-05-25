@@ -58,6 +58,7 @@ MonoBehaviour:
   currentLives: 3
   healthBarUI: {fileID: 0}
   heartUI: {fileID: 0}
+  deathMenu: {fileID: 0}
   playerSprite: {fileID: 3009198770660449070}
   damageFlashColor: {r: 1, g: 1, b: 1, a: 1}
   damageFlashDuration: 0.12
@@ -94,7 +95,7 @@ MonoBehaviour:
   attackDamage: 25
   enemyLayer:
     serializedVersion: 2
-    m_Bits: 32768
+    m_Bits: 128
   attackHitDelay: 0.25
   groundCheck: {fileID: 8132172953516450885}
   groundCheckRadius: 0.2
@@ -218,7 +219,7 @@ GameObject:
   - component: {fileID: 7820205783757889601}
   m_Layer: 6
   m_Name: Visual
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -322,7 +323,7 @@ GameObject:
   - component: {fileID: 7833197839789280049}
   m_Layer: 6
   m_Name: WallCheck
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -351,9 +352,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6271157912476673188}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: AttackPoint
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -384,7 +385,7 @@ GameObject:
   - component: {fileID: 8771264597056946408}
   m_Layer: 6
   m_Name: HeadCheck
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0

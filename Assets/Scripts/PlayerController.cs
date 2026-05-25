@@ -43,12 +43,17 @@ public class PlayerController : MonoBehaviour
     public CapsuleCollider2D playerCollider;
 
     [Header("Crouch Collider")]
-    public Vector2 crouchColliderSize = new Vector2(0.55f, 0.35f);
-    public Vector2 crouchColliderOffset = new Vector2(0.108f, -0.45f);
+    public bool autoCalculateCrouchCollider = true;
+    [Range(0.2f, 0.8f)] public float crouchHeightMultiplier = 0.38f;
+    public Vector2 crouchColliderSize = new Vector2(0.55f, 0.25f);
+    public Vector2 crouchColliderOffset = new Vector2(0.108f, -0.55f);
 
     [Header("Roll Collider")]
     public Vector2 rollColliderSize = new Vector2(0.79f, 0.85f);
     public Vector2 rollColliderOffset = new Vector2(0.108f, -0.45f);
+
+    [Header("Crouch Stability")]
+    public float groundedMemoryTime = 0.12f;
 
     private Vector2 standColliderSize;
     private Vector2 standColliderOffset;
@@ -63,7 +68,6 @@ public class PlayerController : MonoBehaviour
     private bool isRolling;
     private bool isWallSliding;
     private bool isShielding;
-    private bool isDead;
 
     private bool isOnLadder;
     private bool isClimbing;
@@ -77,33 +81,35 @@ public class PlayerController : MonoBehaviour
     private float jumpVelocity;
     private float jumpHorizontalVelocity;
     private float originalGravityScale;
+    private float lastGroundedTime;
+
+    private readonly HashSet<string> animatorParameters = new HashSet<string>();
+
+    void Awake()
+    {
+        GetReferences();
+        CacheAnimatorParameters();
+    }
 
     void Start()
     {
-        if (rb == null)
-            rb = GetComponent<Rigidbody2D>();
-
-        if (animator == null)
-            animator = GetComponentInChildren<Animator>();
-
-        if (playerCollider == null)
-            playerCollider = GetComponent<CapsuleCollider2D>();
-
         if (playerCollider != null)
         {
             standColliderSize = playerCollider.size;
             standColliderOffset = playerCollider.offset;
+
+            if (autoCalculateCrouchCollider)
+                CalculateCrouchCollider();
         }
 
-        originalGravityScale = rb.gravityScale;
+        if (rb != null)
+            originalGravityScale = rb.gravityScale;
 
         CalculateJumpValues();
     }
 
     void Update()
     {
-        if (isDead) return;
-
         CheckEnvironment();
         HandleLanding();
         HandleInput();
@@ -111,7 +117,6 @@ public class PlayerController : MonoBehaviour
         HandleRoll();
         HandleAttack();
         HandleShield();
-        HandleDeathDebug();
         HandleFacing();
         UpdateCollider();
         UpdateAnimator();
@@ -119,7 +124,8 @@ public class PlayerController : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (isDead) return;
+        if (rb == null)
+            return;
 
         if (isRolling)
         {
@@ -133,11 +139,53 @@ public class PlayerController : MonoBehaviour
         HandleDropZone();
     }
 
+    void GetReferences()
+    {
+        if (rb == null)
+            rb = GetComponent<Rigidbody2D>();
+
+        if (animator == null)
+            animator = GetComponentInChildren<Animator>();
+
+        if (playerCollider == null)
+            playerCollider = GetComponent<CapsuleCollider2D>();
+    }
+
+    void CacheAnimatorParameters()
+    {
+        animatorParameters.Clear();
+
+        if (animator == null)
+            return;
+
+        foreach (AnimatorControllerParameter parameter in animator.parameters)
+        {
+            animatorParameters.Add(parameter.name);
+        }
+    }
+
+   void CalculateCrouchCollider()
+{
+    float newHeight = standColliderSize.y * crouchHeightMultiplier;
+
+    // Collider küçülürken merkezi aşağı iner ama zeminin içine fazla gömülmez.
+    float newOffsetY = standColliderOffset.y - ((standColliderSize.y - newHeight) * 0.30f);
+
+    crouchColliderSize = new Vector2(standColliderSize.x * 0.9f, newHeight);
+    crouchColliderOffset = new Vector2(standColliderOffset.x, newOffsetY);
+}
+
     void CalculateJumpValues()
     {
+        if (rb == null)
+            return;
+
         float jumpHeight = jumpHeightInTiles * tileSize;
         float jumpDistance = jumpForwardDistanceInTiles * tileSize;
         float gravity = Mathf.Abs(Physics2D.gravity.y * rb.gravityScale);
+
+        if (gravity <= 0f)
+            gravity = Mathf.Abs(Physics2D.gravity.y);
 
         jumpVelocity = Mathf.Sqrt(2f * gravity * jumpHeight);
 
@@ -149,17 +197,33 @@ public class PlayerController : MonoBehaviour
 
     void CheckEnvironment()
     {
-        isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, surfaceLayer);
-        bool touchingWall = Physics2D.OverlapCircle(wallCheck.position, wallCheckRadius, surfaceLayer);
+        bool groundedNow = false;
+        bool touchingWall = false;
 
-        isWallSliding = !isGrounded && touchingWall && !isClimbing;
+        if (groundCheck != null)
+            groundedNow = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, surfaceLayer);
+
+        if (wallCheck != null)
+            touchingWall = Physics2D.OverlapCircle(wallCheck.position, wallCheckRadius, surfaceLayer);
+
+        isGrounded = groundedNow;
+
+        if (isGrounded)
+            lastGroundedTime = Time.time;
+
+        isWallSliding = !isGrounded && touchingWall && !isClimbing && rb != null && rb.velocity.y <= 0f;
+    }
+
+    bool HasRecentGround()
+    {
+        return isGrounded || Time.time - lastGroundedTime <= groundedMemoryTime;
     }
 
     void HandleLanding()
     {
         if (!wasGrounded && isGrounded)
         {
-            animator.SetTrigger("Land");
+            SetTriggerIfExists("Land");
         }
 
         wasGrounded = isGrounded;
@@ -172,23 +236,25 @@ public class PlayerController : MonoBehaviour
 
         bool crouchPressed = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
 
-        if (crouchPressed && isGrounded && !isRolling && !isShielding && !isClimbing)
+        if (isRolling || isClimbing || isWallSliding)
+        {
+            isCrouching = false;
+        }
+        else if (crouchPressed && HasRecentGround() && !isShielding)
         {
             isCrouching = true;
         }
-        else if (!crouchPressed)
+        else if (!crouchPressed && CanStandUp())
         {
-            if (CanStandUp())
-            {
-                isCrouching = false;
-            }
+            isCrouching = false;
         }
 
-        isRunning = Input.GetKey(KeyCode.LeftShift) &&
-                    Mathf.Abs(moveInput) > 0.1f &&
-                    !isCrouching &&
-                    !isRolling &&
-                    !isClimbing;
+        isRunning = Input.GetKey(KeyCode.LeftShift)
+                    && Mathf.Abs(moveInput) > 0.1f
+                    && !isCrouching
+                    && !isRolling
+                    && !isShielding
+                    && !isClimbing;
     }
 
     bool CanStandUp()
@@ -199,39 +265,17 @@ public class PlayerController : MonoBehaviour
         return !Physics2D.OverlapCircle(headCheck.position, headCheckRadius, surfaceLayer);
     }
 
-    void HandleClimb()
-    {
-        if (!isOnLadder)
-        {
-            isClimbing = false;
-
-            if (!isInDropZone)
-                rb.gravityScale = originalGravityScale;
-
-            return;
-        }
-
-        if (Mathf.Abs(verticalInput) > 0.1f)
-        {
-            isClimbing = true;
-        }
-
-        if (isClimbing)
-        {
-            rb.gravityScale = 0f;
-        }
-    }
-
     void HandleMovement()
     {
+        if (rb == null)
+            return;
+
         if (isClimbing)
         {
             rb.velocity = new Vector2(moveInput * walkSpeed, verticalInput * climbSpeed);
 
             if (Mathf.Abs(verticalInput) < 0.1f && Mathf.Abs(moveInput) < 0.1f)
-            {
                 rb.velocity = Vector2.zero;
-            }
 
             return;
         }
@@ -260,6 +304,9 @@ public class PlayerController : MonoBehaviour
 
     void HandleJump()
     {
+        if (rb == null)
+            return;
+
         bool jumpPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W);
 
         if (!jumpPressed || isRolling || isShielding || isCrouching || isClimbing)
@@ -267,57 +314,58 @@ public class PlayerController : MonoBehaviour
 
         if (isGrounded)
         {
-            float horizontal = 0f;
+            float horizontalVelocity = rb.velocity.x;
 
             if (Mathf.Abs(moveInput) > 0.1f)
-                horizontal = Mathf.Sign(moveInput) * jumpHorizontalVelocity;
+            {
+                float jumpMoveSpeed = Input.GetKey(KeyCode.LeftShift) ? runSpeed : walkSpeed;
+                horizontalVelocity = Mathf.Sign(moveInput) * jumpMoveSpeed;
+            }
 
-            rb.velocity = new Vector2(horizontal, jumpVelocity);
+            rb.velocity = new Vector2(horizontalVelocity, jumpVelocity);
 
-            SFXManager.Instance.PlaySFX(
-                SFXManager.Instance.jump //jumpSound
-            );
+            PlayJumpSFX();
+            SetTriggerIfExists("Jump");
 
-            animator.SetTrigger("Jump");
             return;
         }
 
         if (isWallSliding)
         {
             int jumpDirection = -facingDirection;
+
             rb.velocity = new Vector2(jumpDirection * jumpHorizontalVelocity, jumpVelocity);
             isWallSliding = false;
+            isCrouching = false;
 
-            SFXManager.Instance.PlaySFX(
-                SFXManager.Instance.jump //jumpSound
-            );
-
-            animator.SetTrigger("Jump");
+            PlayJumpSFX();
+            SetTriggerIfExists("Jump");
         }
     }
 
     void HandleRoll()
     {
-        if (Input.GetKeyDown(KeyCode.LeftControl) &&
-            isGrounded &&
-            !isRolling &&
-            !isCrouching &&
-            !isShielding &&
-            !isClimbing)
+        if (Input.GetKeyDown(KeyCode.LeftControl)
+            && isGrounded
+            && !isRolling
+            && !isCrouching
+            && !isShielding
+            && !isClimbing)
         {
             isRolling = true;
             rollTimer = rollDuration;
-            animator.SetTrigger("Roll");
+
+            SetTriggerIfExists("Roll");
         }
 
-        if (isRolling)
-        {
-            rollTimer -= Time.deltaTime;
+        if (!isRolling)
+            return;
 
-            if (rollTimer <= 0f)
-            {
-                isRolling = false;
-            }
+        rollTimer -= Time.deltaTime;
+
+        if (rollTimer <= 0f)
+        {
+            isRolling = false;
         }
     }
 
@@ -325,26 +373,22 @@ public class PlayerController : MonoBehaviour
     {
         bool attackPressed = Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0);
 
-        if (attackPressed &&
-            !isRolling &&
-            !isShielding &&
-            !isDead &&
-            !isCrouching &&
-            !isClimbing)
-        {
-            CancelInvoke(nameof(DealAttackDamage));
+        if (!attackPressed)
+            return;
 
-            int randomAttack = Random.Range(1, 4);
-            animator.SetInteger("AttackIndex", randomAttack);
+        if (isRolling || isShielding || isCrouching || isClimbing)
+            return;
 
-            SFXManager.Instance.PlaySFX(
-                SFXManager.Instance.hit
-            );
+        CancelInvoke(nameof(DealAttackDamage));
 
-            animator.SetTrigger("Attack");
+        int randomAttack = Random.Range(1, 4);
 
-            Invoke(nameof(DealAttackDamage), attackHitDelay);
-        }
+        SetIntegerIfExists("AttackIndex", randomAttack);
+        SetTriggerIfExists("Attack");
+
+        PlayHitSFX();
+
+        Invoke(nameof(DealAttackDamage), attackHitDelay);
     }
 
     void DealAttackDamage()
@@ -354,49 +398,72 @@ public class PlayerController : MonoBehaviour
 
         Collider2D[] hits = Physics2D.OverlapCircleAll(attackPoint.position, attackRadius, enemyLayer);
 
-        // Same enemy can have multiple colliders (root + child on Enemy layer) — damage once per swing.
         HashSet<EnemyAI> hitEnemies = new HashSet<EnemyAI>();
 
         foreach (Collider2D hit in hits)
         {
             EnemyAI enemy = hit.GetComponentInParent<EnemyAI>();
 
-            if (enemy != null && hitEnemies.Add(enemy))
-            {
-                Vector2 knockDir = (hit.transform.position - transform.position).normalized;
-                enemy.TakeDamage(attackDamage, knockDir);
-            }
+            if (enemy == null)
+                continue;
+
+            if (!hitEnemies.Add(enemy))
+                continue;
+
+            Vector2 knockDirection = (hit.transform.position - transform.position).normalized;
+            enemy.TakeDamage(attackDamage, knockDirection);
         }
     }
 
     void HandleShield()
     {
-        isShielding = (Input.GetKey(KeyCode.K) || Input.GetMouseButton(1)) &&
-                      !isRolling &&
-                      !isDead &&
-                      !isCrouching &&
-                      !isClimbing;
+        isShielding = (Input.GetKey(KeyCode.K) || Input.GetMouseButton(1))
+                      && !isRolling
+                      && !isCrouching
+                      && !isClimbing;
 
-        if (isShielding)
+        if (isShielding && rb != null)
         {
             rb.velocity = new Vector2(0f, rb.velocity.y);
         }
     }
 
+    void HandleClimb()
+    {
+        if (rb == null)
+            return;
+
+        if (!isOnLadder)
+        {
+            isClimbing = false;
+
+            if (!isInDropZone)
+                rb.gravityScale = originalGravityScale;
+
+            return;
+        }
+
+        if (Mathf.Abs(verticalInput) > 0.1f)
+            isClimbing = true;
+
+        if (isClimbing)
+            rb.gravityScale = 0f;
+    }
+
     void HandleWallSlide()
     {
-        if (isWallSliding)
+        if (!isWallSliding || rb == null)
+            return;
+
+        if (rb.velocity.y < -wallSlideSpeed)
         {
-            if (rb.velocity.y < -wallSlideSpeed)
-            {
-                rb.velocity = new Vector2(0f, -wallSlideSpeed);
-            }
+            rb.velocity = new Vector2(0f, -wallSlideSpeed);
         }
     }
 
     void HandleDropZone()
     {
-        if (!isInDropZone)
+        if (!isInDropZone || rb == null)
             return;
 
         if (rb.velocity.y < dropMaxFallSpeed)
@@ -405,55 +472,20 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    public void EnterDropZone(float gravity, float maxFall)
-    {
-        isInDropZone = true;
-        dropMaxFallSpeed = maxFall;
-
-        if (!isClimbing)
-            rb.gravityScale = gravity;
-    }
-
-    public void ExitDropZone()
-    {
-        isInDropZone = false;
-
-        if (!isClimbing)
-            rb.gravityScale = originalGravityScale;
-    }
-
-    void HandleDeathDebug()
-    {
-        if (Input.GetKeyDown(KeyCode.P))
-        {
-            Die();
-        }
-    }
-
-    void Die()
-    {
-        isDead = true;
-        isShielding = false;
-        isRolling = false;
-        isClimbing = false;
-
-        rb.velocity = Vector2.zero;
-        rb.gravityScale = originalGravityScale;
-
-        animator.SetTrigger("Die");
-    }
-
     void HandleFacing()
     {
+        if (isRolling || isShielding)
+            return;
+
         if (moveInput > 0.1f)
         {
             facingDirection = 1;
-            transform.localScale = new Vector3(1, 1, 1);
+            transform.localScale = new Vector3(1f, 1f, 1f);
         }
         else if (moveInput < -0.1f)
         {
             facingDirection = -1;
-            transform.localScale = new Vector3(-1, 1, 1);
+            transform.localScale = new Vector3(-1f, 1f, 1f);
         }
     }
 
@@ -469,7 +501,7 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow))
+        if (isCrouching)
         {
             playerCollider.size = crouchColliderSize;
             playerCollider.offset = crouchColliderOffset;
@@ -482,16 +514,37 @@ public class PlayerController : MonoBehaviour
 
     void UpdateAnimator()
     {
-        animator.SetFloat("Speed", Mathf.Abs(moveInput));
-        animator.SetFloat("YVelocity", rb.velocity.y);
-        animator.SetFloat("ClimbSpeed", Mathf.Abs(verticalInput));
+        if (animator == null || rb == null)
+            return;
 
-        animator.SetBool("IsGrounded", isGrounded);
-        animator.SetBool("IsRunning", isRunning);
-        animator.SetBool("IsCrouching", isCrouching);
-        animator.SetBool("IsWallSliding", isWallSliding);
-        animator.SetBool("IsShielding", isShielding);
-        animator.SetBool("IsClimbing", isClimbing);
+        SetFloatIfExists("Speed", Mathf.Abs(moveInput));
+        SetFloatIfExists("YVelocity", rb.velocity.y);
+        SetFloatIfExists("ClimbSpeed", Mathf.Abs(verticalInput));
+
+        SetBoolIfExists("IsGrounded", isGrounded);
+        SetBoolIfExists("IsRunning", isRunning);
+        SetBoolIfExists("IsCrouching", isCrouching);
+        SetBoolIfExists("IsWallSliding", isWallSliding);
+        SetBoolIfExists("IsShielding", isShielding);
+        SetBoolIfExists("IsClimbing", isClimbing);
+        SetBoolIfExists("IsRolling", isRolling);
+    }
+
+    public void EnterDropZone(float gravity, float maxFall)
+    {
+        isInDropZone = true;
+        dropMaxFallSpeed = maxFall;
+
+        if (!isClimbing && rb != null)
+            rb.gravityScale = gravity;
+    }
+
+    public void ExitDropZone()
+    {
+        isInDropZone = false;
+
+        if (!isClimbing && rb != null)
+            rb.gravityScale = originalGravityScale;
     }
 
     private void OnTriggerEnter2D(Collider2D other)
@@ -509,9 +562,45 @@ public class PlayerController : MonoBehaviour
             isOnLadder = false;
             isClimbing = false;
 
-            if (!isInDropZone)
+            if (!isInDropZone && rb != null)
                 rb.gravityScale = originalGravityScale;
         }
+    }
+
+    void PlayJumpSFX()
+    {
+        if (SFXManager.Instance != null && SFXManager.Instance.jump != null)
+            SFXManager.Instance.PlaySFX(SFXManager.Instance.jump);
+    }
+
+    void PlayHitSFX()
+    {
+        if (SFXManager.Instance != null && SFXManager.Instance.hit != null)
+            SFXManager.Instance.PlaySFX(SFXManager.Instance.hit);
+    }
+
+    void SetTriggerIfExists(string parameterName)
+    {
+        if (animator != null && animatorParameters.Contains(parameterName))
+            animator.SetTrigger(parameterName);
+    }
+
+    void SetBoolIfExists(string parameterName, bool value)
+    {
+        if (animator != null && animatorParameters.Contains(parameterName))
+            animator.SetBool(parameterName, value);
+    }
+
+    void SetFloatIfExists(string parameterName, float value)
+    {
+        if (animator != null && animatorParameters.Contains(parameterName))
+            animator.SetFloat(parameterName, value);
+    }
+
+    void SetIntegerIfExists(string parameterName, int value)
+    {
+        if (animator != null && animatorParameters.Contains(parameterName))
+            animator.SetInteger(parameterName, value);
     }
 
     void OnDrawGizmosSelected()

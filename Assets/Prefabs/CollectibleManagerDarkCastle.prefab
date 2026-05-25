@@ -48,7 +48,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 656e3f960f1520b4abdcd8f67aee892f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  currentCollectibles: 0
+  requiredCollectibles: 4
   collectibleType: 1
-  collectMode: 1
-  requiredAmount: 4
-  currentAmount: 0
+  collectibleText: {fileID: 0}
