@@ -258,20 +258,64 @@ MonoBehaviour:
   detectionRange: 6
   attackRange: 1.2
   attackCooldown: 1.5
+  closeCombatPadding: 0.15
+  meleeVerticalTolerance: 1.85
+  meleeHorizontalExtra: 0.35
+  meleeReleaseHorizontalExtra: 0.45
+  meleeReleaseVerticalExtra: 0.55
+  requireLineOfSight: 1
+  alwaysChaseWithinDetectionFraction: 0.55
+  chaseMemoryAfterLostSight: 2.5
+  lineOfSightOriginYOffset: 0.45
+  knockbackHorizontalForce: 4
+  knockbackVerticalForce: 2
+  knockbackStunDuration: 0.35
+  showDamageNumbers: 1
+  enablePatrol: 1
+  patrolPoints: []
+  patrolMoveSpeedMultiplier: 0.65
+  patrolPointReachedDistance: 0.4
+  patrolWaitTime: 1.25
   visual: {fileID: 7405027210313397118}
   animator: {fileID: 7724660727371517411}
   attackPoint: {fileID: 1330930239703249430}
   groundCheck: {fileID: 8373372455648565233}
+  wallCheck: {fileID: 0}
+  edgeCheck: {fileID: 0}
   attackRadius: 0.5
   playerLayer:
     serializedVersion: 2
     m_Bits: 64
   groundLayer:
     serializedVersion: 2
-    m_Bits: 8
+    m_Bits: 0
   checkRadius: 0.25
   nextWaypointDistance: 1
   pathUpdateRate: 0.5
+  allowPartialPaths: 1
+  logPathFailures: 1
+  pathFailLogInterval: 2
+  drawActivePathInScene: 1
+  waypointSameXEpsilon: 0.04
+  underPlayerHorizontalDeadZone: 0.14
+  underPlayerWiggleMinDy: 0.22
+  underPlayerWiggleHz: 1.85
+  chaseJumpVerticalThreshold: 0.4
+  pathWaypointJumpDy: 0.65
+  pathJumpMinPlayerDy: 0.12
+  edgeDropDetectDistance: 0.45
+  wallAheadCheckDistance: 0.22
+  ledgeJumpMinPlayerDy: 0.18
+  ledgeJumpMinWaypointDy: 0.12
+  wallJumpRelaxedHeightFactor: 0.55
+  ledgeForwardDotThreshold: 0.2
+  ledgeJumpVerticalMultiplier: 1.28
+  spikeImmunityDuration: 0.55
+  spikeKnockbackJumpCooldown: 0.45
+  chaseJumpCooldownOnSpikeFooting: 0.65
+  suppressChaseJumpOnSpikesOnly: 1
+  spikeEscapeHorizonRayLength: 3.5
+  spikeEscapeRayStartYOffset: 0.12
 --- !u!50 &2027591950140193863
 Rigidbody2D:
   serializedVersion: 4

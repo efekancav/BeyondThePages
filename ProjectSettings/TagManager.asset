@@ -3,20 +3,21 @@
 --- !u!78 &1
 TagManager:
   serializedVersion: 2
-  tags: []
+  tags:
+  - Spike
+  - Enemy
+  - MovableBox
+  - Hazard
   layers:
   - Default
   - TransparentFX
   - Ignore Raycast
-  - 
+  - surface
   - Water
   - UI
   - Player
   - Enemy
   - Spike
-  - 
-  - 
-  - 
   - 
   - 
   - 

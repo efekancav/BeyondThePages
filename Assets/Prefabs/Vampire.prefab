@@ -117,11 +117,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxHealth: 100
   moveSpeed: 2
-  attackDamage: 10
+  attackDamage: 25
   jumpForce: 6
   detectionRange: 6
   attackRange: 1.2
-  attackCooldown: 2
+  attackCooldown: 1
   closeCombatPadding: 0.15
   meleeVerticalTolerance: 1.85
   meleeHorizontalExtra: 0.35
@@ -149,10 +149,10 @@ MonoBehaviour:
   attackRadius: 0.5
   playerLayer:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 64
   groundLayer:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 8
   checkRadius: 0.2
   nextWaypointDistance: 1
   pathUpdateRate: 0.5
@@ -206,7 +206,7 @@ Rigidbody2D:
   m_Interpolate: 0
   m_SleepingMode: 1
   m_CollisionDetection: 0
-  m_Constraints: 0
+  m_Constraints: 4
 --- !u!70 &7158867725816655034
 CapsuleCollider2D:
   m_ObjectHideFlags: 0
@@ -239,8 +239,8 @@ CapsuleCollider2D:
   m_IsTrigger: 0
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: 0, y: 0}
-  m_Size: {x: 0.5, y: 1}
+  m_Offset: {x: -0.33420134, y: -0.39582705}
+  m_Size: {x: 1.1684027, y: 1.602037}
   m_Direction: 0
 --- !u!114 &9040524676992193048
 MonoBehaviour:

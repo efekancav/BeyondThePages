@@ -7,32 +7,49 @@ public class SceneTrigger : MonoBehaviour
     public string sceneToLoad;
     public float delayInSeconds = 0.5f;
 
+    private bool isLoading = false;
+
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (other.CompareTag("Player"))
-        {
-            // If we are in the FIRST room, save the position before leaving
-            if (SceneManager.GetActiveScene().name == "1Room")
-            {
-                // ADDITION: We add a Vector3 offset so the player spawns safely OUTSIDE the door when they return.
-                // You might need to change -2f to +2f depending on which side of the door the player should stand!
-                GameManager.Instance.lastRoom1Position = other.transform.position + new Vector3(0f, -2f, 0f);
+        PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
 
+        if (playerHealth == null && !other.CompareTag("Player"))
+            return;
+
+        if (isLoading)
+            return;
+
+        isLoading = true;
+
+        if (SceneManager.GetActiveScene().name == "1Room")
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.lastRoom1Position = other.transform.position + new Vector3(0f, -2f, 0f);
                 GameManager.Instance.hasStoredPosition = true;
             }
-
-            StartCoroutine(LoadSceneWithDelay());
         }
+
+        StartCoroutine(LoadSceneWithDelay());
     }
 
     IEnumerator LoadSceneWithDelay()
     {
-        SFXManager.Instance.PlaySFX(
-            SFXManager.Instance.levelFinish
-        );
+        if (SFXManager.Instance != null && SFXManager.Instance.levelFinish != null)
+        {
+            SFXManager.Instance.PlaySFX(SFXManager.Instance.levelFinish);
+        }
 
         yield return new WaitForSeconds(delayInSeconds);
 
-        SceneManager.LoadScene(sceneToLoad);
+        if (!string.IsNullOrEmpty(sceneToLoad))
+        {
+            SceneManager.LoadScene(sceneToLoad);
+        }
+        else
+        {
+            Debug.LogError("SceneTrigger: sceneToLoad boş bırakılmış!");
+            isLoading = false;
+        }
     }
 }

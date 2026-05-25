@@ -15,10 +15,15 @@ public class CollectibleUI : MonoBehaviour
 
     private void Start()
     {
-        UpdateCollectibleUI();
+        RefreshOnlyVisuals();
     }
 
     public void UpdateCollectibleUI()
+    {
+        RefreshOnlyVisuals();
+    }
+
+    public void RefreshOnlyVisuals()
     {
         if (CollectibleManager.instance == null)
             return;
